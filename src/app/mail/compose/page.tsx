@@ -1,30 +1,28 @@
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { io } from "next/cache";
-import { auth } from "@/auth";
 import { getAccountOf } from "@/lib/accounts";
+import { requireUserEmail } from "@/lib/session";
 import { getMessage } from "@/lib/gmail";
 import { ComposeForm, type ComposeDefaults } from "./compose-form";
 
 type SearchParams = Promise<{ account?: string; reply?: string }>;
 
-// 주소: /compose?account=1            → 새 메일
-//       /compose?account=1&reply=ID   → 그 메일에 답장
+// 주소: /mail/compose?account=1            → 새 메일
+//       /mail/compose?account=1&reply=ID   → 그 메일에 답장
+// 3단 화면의 오른쪽 칸에 그려진다
 export default function ComposePage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 bg-background p-8 text-foreground">
-      <Link href="/" className="text-sm opacity-70 hover:opacity-100">
-        ← 받은편지함
-      </Link>
-      <Suspense fallback={<p className="text-sm opacity-50">불러오는 중…</p>}>
-        <Compose searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <Suspense
+      fallback={
+        <p className="p-6 text-sm text-muted-foreground">불러오는 중…</p>
+      }
+    >
+      <Compose searchParams={searchParams} />
+    </Suspense>
   );
 }
 
@@ -32,11 +30,9 @@ async function Compose({ searchParams }: { searchParams: SearchParams }) {
   const { account: accountId, reply } = await searchParams;
   if (reply && !/^[A-Za-z0-9]+$/.test(reply)) notFound();
 
-  await io();
-  const session = await auth();
-  if (!session?.user?.email) redirect("/");
+  const email = await requireUserEmail();
 
-  const account = getAccountOf(session.user.email, Number(accountId));
+  const account = getAccountOf(email, Number(accountId));
   if (!account) notFound();
 
   let defaults: ComposeDefaults = {
@@ -76,10 +72,12 @@ async function Compose({ searchParams }: { searchParams: SearchParams }) {
   }
 
   return (
-    <>
-      <h1 className="text-xl font-semibold">{reply ? "답장" : "새 메일"}</h1>
+    <div className="flex flex-1 flex-col">
+      <header className="flex h-14 shrink-0 items-center border-b px-6">
+        <h1 className="font-semibold">{reply ? "답장" : "새 메일"}</h1>
+      </header>
       <ComposeForm defaults={defaults} />
-    </>
+    </div>
   );
 }
 

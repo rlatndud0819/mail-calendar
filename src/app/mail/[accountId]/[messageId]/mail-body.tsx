@@ -1,11 +1,19 @@
 "use client";
 
 import DOMPurify from "dompurify";
+import { ImageIcon, ImageOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 // 클라이언트 컴포넌트: 브라우저에서 실행된다.
 // DOMPurify는 브라우저의 HTML 해석기를 쓰기 때문에 여기서 정리한다.
-export function MailBody({ html, text }: { html: string | null; text: string | null }) {
+export function MailBody({
+  html,
+  text,
+}: {
+  html: string | null;
+  text: string | null;
+}) {
   // Gmail처럼 이미지는 기본으로 보여주고, 원하면 숨길 수 있다
   const [showImages, setShowImages] = useState(true);
   // 클라이언트 컴포넌트도 처음엔 서버에서 한 번 그려진다.
@@ -39,7 +47,7 @@ export function MailBody({ html, text }: { html: string | null; text: string | n
   }, [html, showImages, inBrowser]);
 
   if (html && !inBrowser) {
-    return <p className="text-sm opacity-50">본문 준비 중…</p>;
+    return <p className="text-sm text-muted-foreground">본문 준비 중…</p>;
   }
 
   if (!srcDoc) {
@@ -52,13 +60,16 @@ export function MailBody({ html, text }: { html: string | null; text: string | n
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <button
+    <div className="flex flex-1 flex-col gap-2">
+      <Button
+        variant="ghost"
+        size="xs"
         onClick={() => setShowImages((v) => !v)}
-        className="self-start rounded-full border border-current/20 px-3 py-1 text-xs hover:bg-current/10"
+        className="self-end text-muted-foreground"
       >
+        {showImages ? <ImageOff /> : <ImageIcon />}
         {showImages ? "외부 이미지 숨기기" : "외부 이미지 표시"}
-      </button>
+      </Button>
       {/* 3차 방어: sandbox iframe.
           allow-scripts가 없으므로 스크립트가 절대 실행되지 않고,
           allow-same-origin이 없으므로 OneDesk의 쿠키·페이지에 접근할 수 없다.
@@ -67,7 +78,7 @@ export function MailBody({ html, text }: { html: string | null; text: string | n
         title="메일 본문"
         sandbox="allow-popups allow-popups-to-escape-sandbox"
         srcDoc={srcDoc}
-        className="h-[70vh] w-full rounded-lg border border-current/20 bg-white"
+        className="min-h-[60vh] w-full flex-1 rounded-lg border bg-white"
       />
     </div>
   );

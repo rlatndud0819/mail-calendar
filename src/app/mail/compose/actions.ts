@@ -64,5 +64,5 @@ export async function sendMailAction(
   }
 
   // 성공하면 받은편지함으로 이동 (redirect는 try 밖에서 호출해야 한다)
-  redirect("/?sent=1");
+  redirect("/mail?sent=1");
 }

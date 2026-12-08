@@ -1,40 +1,38 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { io } from "next/cache";
-import { auth } from "@/auth";
+import { Reply } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { getAccountOf } from "@/lib/accounts";
 import { getMessage } from "@/lib/gmail";
+import { requireUserEmail } from "@/lib/session";
 import { MailBody } from "./mail-body";
 
-type Params = Promise<{ accountId: string; messageId: string }>;
-
-// 주소: /mail/{연결계정 번호}/{Gmail 메일 ID}
-export default function MailPage({ params }: { params: Params }) {
+// 주소: /mail/{연결계정 번호}/{Gmail 메일 ID} — 3단 화면의 오른쪽 칸에 그려진다
+export default function MailPage({
+  params,
+}: PageProps<"/mail/[accountId]/[messageId]">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 bg-background p-8 text-foreground">
-      <Link href="/" className="text-sm opacity-70 hover:opacity-100">
-        ← 받은편지함
-      </Link>
-      {/* 주소의 값(params)과 로그인 정보는 요청마다 달라서 Suspense 안에서 읽는다 */}
-      <Suspense fallback={<p className="text-sm opacity-50">메일 불러오는 중…</p>}>
-        <MailView params={params} />
-      </Suspense>
-    </main>
+    <Suspense
+      fallback={
+        <p className="p-6 text-sm text-muted-foreground">메일 불러오는 중…</p>
+      }
+    >
+      <MailView params={params} />
+    </Suspense>
   );
 }
 
-async function MailView({ params }: { params: Params }) {
+async function MailView({
+  params,
+}: Pick<PageProps<"/mail/[accountId]/[messageId]">, "params">) {
   const { accountId, messageId } = await params;
   // Gmail 메일 ID는 영문/숫자뿐이다. 이상한 값은 바로 404
   if (!/^[A-Za-z0-9]+$/.test(messageId)) notFound();
 
-  await io(); // 여기부터 요청마다 새로 계산 (Auth.js 난수, SQLite 조회)
-  const session = await auth();
-  if (!session?.user?.email) redirect("/");
-
+  const email = await requireUserEmail();
   // 내 계정이 아니거나 없는 번호면 404
-  const account = getAccountOf(session.user.email, Number(accountId));
+  const account = getAccountOf(email, Number(accountId));
   if (!account) notFound();
 
   let mail;
@@ -42,27 +40,72 @@ async function MailView({ params }: { params: Params }) {
     mail = await getMessage(account, messageId);
   } catch (error) {
     console.error("[gmail] 메일 불러오기 실패:", error);
-    return <p className="text-sm text-red-500">메일을 불러오지 못했어요.</p>;
+    return (
+      <p className="p-6 text-sm text-destructive">메일을 불러오지 못했어요.</p>
+    );
   }
 
+  const sender = parseSender(mail.from);
+
   return (
-    <article className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1 border-b border-current/10 pb-4">
-        <h1 className="text-xl font-semibold">{mail.subject}</h1>
-        <p className="text-sm">{mail.from}</p>
-        <p className="text-xs opacity-60">
-          받는 사람: {mail.to}
-          {mail.date &&
-            ` · ${mail.date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}`}
-        </p>
-        <Link
-          href={`/compose?account=${account.id}&reply=${mail.id}`}
-          className="mt-2 self-start rounded-full border border-current/20 px-4 py-1.5 text-sm hover:bg-current/10"
-        >
-          답장
-        </Link>
+    <article className="flex flex-1 flex-col">
+      <header className="flex flex-col gap-4 border-b px-6 py-5">
+        <div className="flex items-start justify-between gap-4">
+          <h1 className="text-xl font-semibold leading-snug">{mail.subject}</h1>
+          <Link
+            href={`/mail/compose?account=${account.id}&reply=${mail.id}`}
+            className={buttonVariants({
+              variant: "outline",
+              className: "shrink-0 gap-1.5",
+            })}
+          >
+            <Reply />
+            답장
+          </Link>
+        </div>
+        <div className="flex items-center gap-3">
+          {/* 보낸 사람 이름의 첫 글자로 만든 동그란 아이콘 */}
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium">
+            {sender.name.slice(0, 1).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="truncate">
+              <span className="font-medium">{sender.name}</span>
+              {sender.address && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  &lt;{sender.address}&gt;
+                </span>
+              )}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              받는 사람: {mail.to}
+            </p>
+          </div>
+          {mail.date && (
+            <time className="shrink-0 text-xs text-muted-foreground">
+              {mail.date.toLocaleString("ko-KR", {
+                timeZone: "Asia/Seoul",
+                month: "long",
+                day: "numeric",
+                weekday: "short",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            </time>
+          )}
+        </div>
       </header>
-      <MailBody html={mail.html} text={mail.text} />
+      <div className="flex flex-1 flex-col p-6">
+        <MailBody html={mail.html} text={mail.text} />
+      </div>
     </article>
   );
+}
+
+// "홍길동 <hong@example.com>" → { name: "홍길동", address: "hong@example.com" }
+function parseSender(from: string) {
+  const match = from.match(/^\s*"?([^"<]*?)"?\s*<(.+)>\s*$/);
+  if (!match) return { name: from, address: "" };
+  return { name: match[1] || match[2], address: match[1] ? match[2] : "" };
 }
