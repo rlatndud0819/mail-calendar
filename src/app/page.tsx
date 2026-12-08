@@ -1,14 +1,16 @@
 import { Suspense } from "react";
-import { eq, sql } from "drizzle-orm";
+import { io } from "next/cache";
+import { eq, getTableColumns } from "drizzle-orm";
 import { auth, signIn, signOut } from "@/auth";
 import { db } from "@/db";
 import { connectedAccounts, users } from "@/db/schema";
+import { InboxList } from "./inbox-list";
 
 // 페이지 뼈대(제목)는 미리 만들어 두고,
 // 로그인 상태처럼 요청마다 달라지는 부분은 <Suspense> 안에서 따로 그린다.
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 bg-background p-8 text-foreground">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 bg-background p-8 text-foreground">
       <h1 className="text-3xl font-semibold tracking-tight">OneDesk</h1>
       <Suspense fallback={<p className="opacity-50">확인 중…</p>}>
         <AuthStatus />
@@ -17,8 +19,11 @@ export default function Home() {
   );
 }
 
-// 서버에서 로그인 세션(쿠키)을 읽고, 상태에 맞는 버튼을 보여준다.
+// 서버에서 로그인 세션(쿠키)을 읽고, 상태에 맞는 화면을 보여준다.
 async function AuthStatus() {
+  // "여기부터는 요청마다 새로 계산하는 부분"이라고 Next.js에 알려준다.
+  // (Auth.js의 암호화 난수, SQLite 조회가 미리 만들어 두는 HTML에 섞이지 않게)
+  await io();
   const session = await auth();
 
   if (!session?.user) {
@@ -36,42 +41,44 @@ async function AuthStatus() {
     );
   }
 
-  // DB에서 내가 연결한 Gmail 계정 목록을 가져온다 (토큰 값은 화면에 쓰지 않는다).
+  // 내가 연결한 Gmail 계정들 (토큰 포함 — 서버에서만 쓰고 화면에는 출력하지 않는다)
   const accounts = await db
-    .select({
-      email: connectedAccounts.email,
-      scope: connectedAccounts.scope,
-      hasRefreshToken: sql<number>`${connectedAccounts.refreshToken} is not null`,
-    })
+    .select(getTableColumns(connectedAccounts))
     .from(connectedAccounts)
     .innerJoin(users, eq(users.id, connectedAccounts.userId))
     .where(eq(users.email, session.user.email ?? ""));
 
   return (
     <>
-      <p className="opacity-70">{session.user.email} 으로 로그인됨</p>
-      <ul className="w-full max-w-md space-y-2 text-sm">
-        {accounts.map((a) => (
-          <li key={a.email} className="rounded-lg border border-current/20 p-3">
-            <p className="font-medium">{a.email}</p>
-            <p className="opacity-70">
-              메일 읽기 {hasScope(a.scope, "gmail.readonly") ? "✅" : "❌"} · 캘린더 읽기{" "}
-              {hasScope(a.scope, "calendar.readonly") ? "✅" : "❌"} · 장기 토큰{" "}
-              {a.hasRefreshToken ? "✅" : "❌"}
-            </p>
-          </li>
-        ))}
-      </ul>
-      <form
-        action={async () => {
-          "use server";
-          await signOut();
-        }}
-      >
-        <button className="rounded-full border border-current/20 px-5 py-2 hover:bg-current/10">
-          로그아웃
-        </button>
-      </form>
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm opacity-70">{session.user.email} 으로 로그인됨</p>
+        <form
+          action={async () => {
+            "use server";
+            await signOut();
+          }}
+        >
+          <button className="rounded-full border border-current/20 px-4 py-1.5 text-sm hover:bg-current/10">
+            로그아웃
+          </button>
+        </form>
+      </div>
+
+      {accounts.map((account) => (
+        <section key={account.id} className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">받은편지함</h2>
+            <span className="text-xs opacity-60">
+              {account.email} · 메일 읽기 {hasScope(account.scope, "gmail.readonly") ? "✅" : "❌"}
+              {" · "}장기 토큰 {account.refreshToken ? "✅" : "❌"}
+            </span>
+          </div>
+          {/* 메일 목록은 Gmail 응답을 기다려야 하니 따로 로딩 표시 */}
+          <Suspense fallback={<p className="text-sm opacity-50">메일 불러오는 중…</p>}>
+            <InboxList account={account} />
+          </Suspense>
+        </section>
+      ))}
     </>
   );
 }
