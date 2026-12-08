@@ -1,0 +1,28 @@
+/* FullCalendar(forma 테마)의 색을 OneDesk(shadcn) 색에 맞춘다.
+   shadcn 색 변수가 시스템 다크 모드를 따르므로 달력도 자동으로 따라간다. */
+.onedesk-calendar {
+  --fc-forma-background: var(--background);
+  --fc-forma-foreground: var(--foreground);
+  --fc-forma-muted-foreground: var(--muted-foreground);
+  --fc-forma-faint-foreground: var(--muted-foreground);
+  --fc-forma-border: var(--border);
+  --fc-forma-muted-border: var(--border);
+  --fc-forma-strong-border: var(--ring);
+  --fc-forma-faint: color-mix(in oklch, var(--foreground) 3%, transparent);
+  --fc-forma-muted: color-mix(in oklch, var(--foreground) 7%, transparent);
+  --fc-forma-strong: color-mix(in oklch, var(--foreground) 12%, transparent);
+  --fc-forma-stronger: color-mix(in oklch, var(--foreground) 16%, transparent);
+  --fc-forma-strongest: color-mix(in oklch, var(--foreground) 20%, transparent);
+  --fc-forma-primary: var(--primary);
+  --fc-forma-primary-over: color-mix(
+    in oklch,
+    var(--primary) 85%,
+    var(--background)
+  );
+  --fc-forma-primary-down: color-mix(
+    in oklch,
+    var(--primary) 70%,
+    var(--background)
+  );
+  --fc-forma-primary-foreground: var(--primary-foreground);
+}

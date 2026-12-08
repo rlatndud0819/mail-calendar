@@ -38,7 +38,7 @@ export async function Sidebar() {
         <NavLink icon={<Send />} disabled>
           보낸편지함
         </NavLink>
-        <NavLink icon={<CalendarDays />} disabled>
+        <NavLink href="/calendar" icon={<CalendarDays />}>
           캘린더
         </NavLink>
       </nav>
