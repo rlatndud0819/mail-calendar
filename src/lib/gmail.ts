@@ -61,3 +61,78 @@ function decodeEntities(text: string) {
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 }
+
+// ─────────────────────────────────────────────
+// 메일 한 통 (본문 포함)
+
+export type MailDetail = {
+  id: string;
+  from: string;
+  to: string;
+  subject: string;
+  date: Date | null;
+  // HTML 본문이 있으면 html, 없으면 text에 담긴다 (위험한 HTML 정리는 화면 쪽에서 한다)
+  html: string | null;
+  text: string | null;
+};
+
+type MessagePart = {
+  mimeType?: string | null;
+  headers?: { name?: string | null; value?: string | null }[] | null;
+  body?: { data?: string | null } | null;
+  parts?: MessagePart[] | null;
+};
+
+export async function getMessage(account: ConnectedAccount, id: string): Promise<MailDetail> {
+  const api = gmail({ version: "v1", auth: getGoogleClient(account) });
+  const { data } = await api.users.messages.get({ userId: "me", id, format: "full" });
+
+  const header = (name: string) =>
+    data.payload?.headers?.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value ??
+    "";
+
+  const payload = (data.payload ?? {}) as MessagePart;
+  const htmlPart = findPart(payload, "text/html");
+  const textPart = findPart(payload, "text/plain");
+
+  return {
+    id: data.id!,
+    from: header("From"),
+    to: header("To"),
+    subject: header("Subject") || "(제목 없음)",
+    date: data.internalDate ? new Date(Number(data.internalDate)) : null,
+    html: htmlPart ? decodeBody(htmlPart) : null,
+    text: textPart ? decodeBody(textPart) : null,
+  };
+}
+
+// 메일은 여러 조각(part)이 트리처럼 들어 있다. 원하는 종류(text/html 등)를 깊이 우선으로 찾는다.
+// (첨부파일 안에 들어 있는 다른 메일까지 뒤지지 않도록 attachment는 건너뛴다)
+function findPart(part: MessagePart, mimeType: string): MessagePart | null {
+  const disposition = partHeader(part, "Content-Disposition").toLowerCase();
+  if (disposition.startsWith("attachment")) return null;
+  if (part.mimeType === mimeType && part.body?.data) return part;
+  for (const child of part.parts ?? []) {
+    const found = findPart(child, mimeType);
+    if (found) return found;
+  }
+  return null;
+}
+
+// Gmail은 본문을 base64url로 인코딩해서 준다. 바이트로 되돌린 뒤,
+// Content-Type에 적힌 문자 인코딩(utf-8, euc-kr 등)으로 글자로 바꾼다.
+function decodeBody(part: MessagePart) {
+  const bytes = Buffer.from(part.body!.data!, "base64url");
+  const charset =
+    partHeader(part, "Content-Type").match(/charset="?([^";\s]+)"?/i)?.[1] ?? "utf-8";
+  try {
+    return new TextDecoder(charset).decode(bytes);
+  } catch {
+    // 모르는 인코딩이면 utf-8로 시도
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+}
+
+function partHeader(part: MessagePart, name: string) {
+  return part.headers?.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value ?? "";
+}

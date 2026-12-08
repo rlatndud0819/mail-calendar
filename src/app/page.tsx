@@ -1,9 +1,7 @@
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { eq, getTableColumns } from "drizzle-orm";
 import { auth, signIn, signOut } from "@/auth";
-import { db } from "@/db";
-import { connectedAccounts, users } from "@/db/schema";
+import { getAccountsOf } from "@/lib/accounts";
 import { InboxList } from "./inbox-list";
 
 // 페이지 뼈대(제목)는 미리 만들어 두고,
@@ -42,11 +40,7 @@ async function AuthStatus() {
   }
 
   // 내가 연결한 Gmail 계정들 (토큰 포함 — 서버에서만 쓰고 화면에는 출력하지 않는다)
-  const accounts = await db
-    .select(getTableColumns(connectedAccounts))
-    .from(connectedAccounts)
-    .innerJoin(users, eq(users.id, connectedAccounts.userId))
-    .where(eq(users.email, session.user.email ?? ""));
+  const accounts = getAccountsOf(session.user.email ?? "");
 
   return (
     <>

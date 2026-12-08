@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ConnectedAccount } from "@/db/schema";
 import { listInbox, type MailSummary } from "@/lib/gmail";
 
@@ -23,17 +24,29 @@ export async function InboxList({ account }: { account: ConnectedAccount }) {
   return (
     <ul className="divide-y divide-current/10 rounded-lg border border-current/20">
       {mails.map((mail) => (
-        <li key={mail.id} className="flex gap-3 px-4 py-3 text-sm">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className={`truncate ${mail.unread ? "font-semibold" : "opacity-80"}`}>
-                {senderName(mail.from)}
-              </span>
-              <span className="shrink-0 text-xs opacity-60">{formatDate(mail.date)}</span>
+        <li key={mail.id}>
+          {/* 누르면 메일 본문 페이지로 이동 */}
+          <Link
+            href={`/mail/${account.id}/${mail.id}`}
+            className="flex gap-3 px-4 py-3 text-sm hover:bg-current/5"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span
+                  className={`truncate ${mail.unread ? "font-semibold" : "opacity-80"}`}
+                >
+                  {senderName(mail.from)}
+                </span>
+                <span className="shrink-0 text-xs opacity-60">
+                  {formatDate(mail.date)}
+                </span>
+              </div>
+              <p className={`truncate ${mail.unread ? "font-semibold" : ""}`}>
+                {mail.subject}
+              </p>
+              <p className="truncate opacity-60">{mail.snippet}</p>
             </div>
-            <p className={`truncate ${mail.unread ? "font-semibold" : ""}`}>{mail.subject}</p>
-            <p className="truncate opacity-60">{mail.snippet}</p>
-          </div>
+          </Link>
         </li>
       ))}
     </ul>
@@ -53,7 +66,15 @@ function formatDate(date: Date | null) {
   const timeZone = "Asia/Seoul";
   const day = (d: Date) => d.toLocaleDateString("ko-KR", { timeZone });
   if (day(date) === day(new Date())) {
-    return date.toLocaleTimeString("ko-KR", { timeZone, hour: "numeric", minute: "2-digit" });
+    return date.toLocaleTimeString("ko-KR", {
+      timeZone,
+      hour: "numeric",
+      minute: "2-digit",
+    });
   }
-  return date.toLocaleDateString("ko-KR", { timeZone, month: "short", day: "numeric" });
+  return date.toLocaleDateString("ko-KR", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+  });
 }
