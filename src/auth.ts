@@ -12,12 +12,13 @@ const allowedEmails = (process.env.ALLOWED_EMAILS ?? "")
   .filter(Boolean);
 
 // 로그인할 때 Google에 요청할 권한.
-// 지금은 "읽기 전용"만 받는다. 보내기/수정 기능을 만들 때 넓힌다.
+// 메일은 읽기 + 보내기, 캘린더는 읽기만. 수정/삭제 기능을 만들 때 넓힌다.
 export const GOOGLE_SCOPES = [
   "openid",
   "email",
   "profile",
   "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.send",
   "https://www.googleapis.com/auth/calendar.readonly",
 ];
 

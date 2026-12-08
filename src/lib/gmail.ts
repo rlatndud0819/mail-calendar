@@ -39,8 +39,9 @@ export async function listInbox(account: ConnectedAccount, max = 20) {
 
   return messages.map(({ data }): MailSummary => {
     const header = (name: string) =>
-      data.payload?.headers?.find((h) => h.name?.toLowerCase() === name.toLowerCase())
-        ?.value ?? "";
+      data.payload?.headers?.find(
+        (h) => h.name?.toLowerCase() === name.toLowerCase(),
+      )?.value ?? "";
     return {
       id: data.id!,
       from: header("From"),
@@ -67,6 +68,10 @@ function decodeEntities(text: string) {
 
 export type MailDetail = {
   id: string;
+  threadId: string; // 같은 대화(스레드)로 묶이는 번호
+  messageIdHeader: string; // 메일 고유 번호 (답장할 때 "이 메일에 대한 답장"이라고 알려주는 용도)
+  references: string;
+  replyTo: string; // 답장 받을 주소 (없으면 보낸 사람)
   from: string;
   to: string;
   subject: string;
@@ -83,13 +88,21 @@ type MessagePart = {
   parts?: MessagePart[] | null;
 };
 
-export async function getMessage(account: ConnectedAccount, id: string): Promise<MailDetail> {
+export async function getMessage(
+  account: ConnectedAccount,
+  id: string,
+): Promise<MailDetail> {
   const api = gmail({ version: "v1", auth: getGoogleClient(account) });
-  const { data } = await api.users.messages.get({ userId: "me", id, format: "full" });
+  const { data } = await api.users.messages.get({
+    userId: "me",
+    id,
+    format: "full",
+  });
 
   const header = (name: string) =>
-    data.payload?.headers?.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value ??
-    "";
+    data.payload?.headers?.find(
+      (h) => h.name?.toLowerCase() === name.toLowerCase(),
+    )?.value ?? "";
 
   const payload = (data.payload ?? {}) as MessagePart;
   const htmlPart = findPart(payload, "text/html");
@@ -97,6 +110,10 @@ export async function getMessage(account: ConnectedAccount, id: string): Promise
 
   return {
     id: data.id!,
+    threadId: data.threadId ?? "",
+    messageIdHeader: header("Message-ID"),
+    references: header("References"),
+    replyTo: header("Reply-To") || header("From"),
     from: header("From"),
     to: header("To"),
     subject: header("Subject") || "(제목 없음)",
@@ -124,7 +141,8 @@ function findPart(part: MessagePart, mimeType: string): MessagePart | null {
 function decodeBody(part: MessagePart) {
   const bytes = Buffer.from(part.body!.data!, "base64url");
   const charset =
-    partHeader(part, "Content-Type").match(/charset="?([^";\s]+)"?/i)?.[1] ?? "utf-8";
+    partHeader(part, "Content-Type").match(/charset="?([^";\s]+)"?/i)?.[1] ??
+    "utf-8";
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {
@@ -134,5 +152,67 @@ function decodeBody(part: MessagePart) {
 }
 
 function partHeader(part: MessagePart, name: string) {
-  return part.headers?.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value ?? "";
+  return (
+    part.headers?.find((h) => h.name?.toLowerCase() === name.toLowerCase())
+      ?.value ?? ""
+  );
+}
+
+// ─────────────────────────────────────────────
+// 메일 보내기
+
+export type OutgoingMail = {
+  to: string;
+  subject: string;
+  body: string; // 일반 텍스트
+  // 답장일 때만
+  threadId?: string;
+  inReplyTo?: string;
+  references?: string;
+};
+
+export async function sendMail(account: ConnectedAccount, mail: OutgoingMail) {
+  // 헤더에 줄바꿈이 들어가면 다른 헤더(숨은 참조 등)를 몰래 끼워 넣을 수 있다. 미리 막는다.
+  for (const value of [
+    mail.to,
+    mail.subject,
+    mail.inReplyTo,
+    mail.references,
+  ]) {
+    if (value && /[\r\n]/.test(value))
+      throw new Error("헤더에 줄바꿈이 들어 있어요");
+  }
+
+  // 메일 원문(RFC 2822 형식): "헤더들 + 빈 줄 + 본문"
+  const headers = [
+    `From: ${account.email}`,
+    `To: ${mail.to}`,
+    `Subject: ${encodeHeader(mail.subject)}`,
+    "MIME-Version: 1.0",
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    ...(mail.inReplyTo ? [`In-Reply-To: ${mail.inReplyTo}`] : []),
+    ...(mail.references ? [`References: ${mail.references}`] : []),
+  ];
+  // 본문은 base64로 (한글이 깨지지 않게), 76자마다 줄바꿈하는 게 메일 규칙
+  const body = Buffer.from(mail.body, "utf-8")
+    .toString("base64")
+    .replace(/.{76}/g, "$&\r\n");
+  const raw = `${headers.join("\r\n")}\r\n\r\n${body}`;
+
+  const api = gmail({ version: "v1", auth: getGoogleClient(account) });
+  const { data } = await api.users.messages.send({
+    userId: "me",
+    requestBody: {
+      raw: Buffer.from(raw, "utf-8").toString("base64url"),
+      threadId: mail.threadId, // 답장이면 같은 대화로 묶인다
+    },
+  });
+  return data.id;
+}
+
+// 메일 헤더에는 영어만 쓸 수 있어서, 한글 제목은 "=?UTF-8?B?...?=" 형식으로 감싼다.
+function encodeHeader(text: string) {
+  if (/^[\x20-\x7e]*$/.test(text)) return text; // 영어/숫자/기호만 있으면 그대로
+  return `=?UTF-8?B?${Buffer.from(text, "utf-8").toString("base64")}?=`;
 }

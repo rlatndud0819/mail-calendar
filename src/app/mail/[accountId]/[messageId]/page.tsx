@@ -55,6 +55,12 @@ async function MailView({ params }: { params: Params }) {
           {mail.date &&
             ` · ${mail.date.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}`}
         </p>
+        <Link
+          href={`/compose?account=${account.id}&reply=${mail.id}`}
+          className="mt-2 self-start rounded-full border border-current/20 px-4 py-1.5 text-sm hover:bg-current/10"
+        >
+          답장
+        </Link>
       </header>
       <MailBody html={mail.html} text={mail.text} />
     </article>
