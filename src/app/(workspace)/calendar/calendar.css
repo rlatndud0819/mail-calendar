@@ -25,4 +25,8 @@
     var(--background)
   );
   --fc-forma-primary-foreground: var(--primary-foreground);
+  /* 일정 색과 오늘 표시를 포인트 색(파랑)으로 */
+  --fc-forma-event: var(--primary);
+  --fc-forma-event-contrast: var(--primary-foreground);
+  --fc-forma-highlight: color-mix(in oklch, var(--primary) 15%, transparent);
 }

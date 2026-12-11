@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Reply } from "lucide-react";
+import { SenderAvatar } from "@/components/sender-avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { getAccountOf } from "@/lib/accounts";
 import { getMessage } from "@/lib/gmail";
@@ -51,7 +52,9 @@ async function MailView({
     <article className="flex flex-1 flex-col">
       <header className="flex flex-col gap-4 border-b px-6 py-5">
         <div className="flex items-start justify-between gap-4">
-          <h1 className="text-xl font-semibold leading-snug">{mail.subject}</h1>
+          <h1 className="text-2xl font-semibold leading-snug">
+            {mail.subject}
+          </h1>
           <Link
             href={`/mail/compose?account=${account.id}&reply=${mail.id}`}
             className={buttonVariants({
@@ -64,10 +67,7 @@ async function MailView({
           </Link>
         </div>
         <div className="flex items-center gap-3">
-          {/* 보낸 사람 이름의 첫 글자로 만든 동그란 아이콘 */}
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium">
-            {sender.name.slice(0, 1).toUpperCase()}
-          </div>
+          <SenderAvatar name={sender.name} className="size-10" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="truncate">
               <span className="font-medium">{sender.name}</span>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { getAccountsOf } from "@/lib/accounts";
 import { listInbox, type MailSummary } from "@/lib/gmail";
+import { senderName } from "@/lib/mail-format";
 import { requireUserEmail } from "@/lib/session";
 import { MailListItem } from "./mail-list-item";
 
@@ -46,13 +47,6 @@ function Empty({ children }: { children: ReactNode }) {
   return (
     <p className="p-6 text-center text-sm text-muted-foreground">{children}</p>
   );
-}
-
-// "홍길동 <hong@example.com>" → "홍길동", 이름이 없으면 이메일 주소
-function senderName(from: string) {
-  const match = from.match(/^\s*"?([^"<]*?)"?\s*<(.+)>\s*$/);
-  if (!match) return from;
-  return match[1] || match[2];
 }
 
 // 오늘 온 메일은 시각, 그 외에는 날짜만 보여준다 (한국 시간 기준)

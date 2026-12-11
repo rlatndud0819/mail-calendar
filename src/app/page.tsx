@@ -4,7 +4,7 @@ import { io } from "next/cache";
 import { auth, signIn } from "@/auth";
 import { Button } from "@/components/ui/button";
 
-// 첫 화면 = 로그인 화면. 이미 로그인했으면 메일 화면으로 보낸다.
+// 첫 화면 = 로그인 화면. 이미 로그인했으면 홈 화면으로 보낸다.
 export default function Home() {
   return (
     <main className="flex flex-1 items-center justify-center bg-muted/40 p-6">
@@ -26,14 +26,14 @@ export default function Home() {
 async function LoginButton() {
   await io();
   const session = await auth();
-  if (session?.user) redirect("/mail");
+  if (session?.user) redirect("/home");
 
   return (
     <form
       className="w-full"
       action={async () => {
         "use server";
-        await signIn("google", { redirectTo: "/mail" });
+        await signIn("google", { redirectTo: "/home" });
       }}
     >
       <Button type="submit" size="lg" className="h-10 w-full">

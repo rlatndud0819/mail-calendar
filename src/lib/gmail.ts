@@ -14,7 +14,11 @@ export type MailSummary = {
 };
 
 // 받은편지함의 최근 메일 목록을 가져온다.
-export async function listInbox(account: ConnectedAccount, max = 20) {
+// query에 Gmail 검색어를 넣으면 거른다 (예: "is:unread" → 안 읽은 메일만)
+export async function listInbox(
+  account: ConnectedAccount,
+  { max = 20, query }: { max?: number; query?: string } = {},
+) {
   const api = gmail({ version: "v1", auth: getGoogleClient(account) });
 
   // 1) 메일 ID 목록만 먼저 받는다 (Gmail API는 목록에 내용을 안 준다)
@@ -22,6 +26,7 @@ export async function listInbox(account: ConnectedAccount, max = 20) {
     userId: "me",
     labelIds: ["INBOX"],
     maxResults: max,
+    q: query,
   });
   const ids = (list.data.messages ?? []).map((m) => m.id!).filter(Boolean);
 
@@ -51,6 +56,13 @@ export async function listInbox(account: ConnectedAccount, max = 20) {
       unread: data.labelIds?.includes("UNREAD") ?? false,
     };
   });
+}
+
+// 받은편지함에서 안 읽은 메일이 몇 통인지 (라벨 정보 한 번 조회로 정확한 숫자를 받는다)
+export async function countUnread(account: ConnectedAccount) {
+  const api = gmail({ version: "v1", auth: getGoogleClient(account) });
+  const { data } = await api.users.labels.get({ userId: "me", id: "INBOX" });
+  return data.messagesUnread ?? 0;
 }
 
 // Gmail은 미리보기 글자를 HTML 기호(&amp; &#39; 등)로 바꿔서 준다. 원래 글자로 되돌린다.

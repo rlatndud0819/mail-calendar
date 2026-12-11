@@ -32,7 +32,9 @@ export const connectedAccounts = sqliteTable("connected_accounts", {
   // Gmail/Calendar API 호출에 쓰는 토큰
   accessToken: text("access_token"),
   refreshToken: text("refresh_token"),
-  accessTokenExpiresAt: integer("access_token_expires_at", { mode: "timestamp" }),
+  accessTokenExpiresAt: integer("access_token_expires_at", {
+    mode: "timestamp",
+  }),
   // 사용자가 허락한 권한 목록 (공백으로 구분)
   scope: text("scope"),
   ...timestamps,

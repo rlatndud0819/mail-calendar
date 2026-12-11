@@ -42,7 +42,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async signIn({ account, profile }) {
       const email = profile?.email?.toLowerCase();
       const allowed =
-        !!email && profile?.email_verified === true && allowedEmails.includes(email);
+        !!email &&
+        profile?.email_verified === true &&
+        allowedEmails.includes(email);
       if (!allowed || !account) return false;
 
       // 1) 사용자 저장: 처음이면 새로 만들고, 있으면 이름만 갱신한다.

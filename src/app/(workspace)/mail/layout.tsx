@@ -13,8 +13,8 @@ export default function MailLayout({ children }: LayoutProps<"/mail">) {
   return (
     <>
       <section className="flex w-96 shrink-0 flex-col border-r">
-        <header className="flex h-14 shrink-0 items-center border-b px-4">
-          <h2 className="font-semibold">받은편지함</h2>
+        <header className="flex h-16 shrink-0 items-center border-b px-5">
+          <h2 className="text-lg font-semibold">받은편지함</h2>
         </header>
         <div className="flex-1 overflow-y-auto">
           <Suspense fallback={<ListSkeleton />}>

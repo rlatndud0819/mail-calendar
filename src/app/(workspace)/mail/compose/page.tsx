@@ -73,8 +73,8 @@ async function Compose({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex h-14 shrink-0 items-center border-b px-6">
-        <h1 className="font-semibold">{reply ? "답장" : "새 메일"}</h1>
+      <header className="flex h-16 shrink-0 items-center border-b px-6">
+        <h1 className="text-lg font-semibold">{reply ? "답장" : "새 메일"}</h1>
       </header>
       <ComposeForm defaults={defaults} />
     </div>

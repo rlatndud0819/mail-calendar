@@ -1,74 +1,65 @@
 import Link from "next/link";
-import { CalendarDays, Inbox, LogOut, PenSquare, Send } from "lucide-react";
+import { CalendarDays, House, LogOut, Mail, PenSquare } from "lucide-react";
 import { signOut } from "@/auth";
-import { Button, buttonVariants } from "@/components/ui/button";
 import { getAccountsOf } from "@/lib/accounts";
 import { requireUserEmail } from "@/lib/session";
 import { NavLink } from "./nav-link";
 
-// 왼쪽 사이드바: 로고, 새 메일 쓰기, 메뉴, 아래쪽에 계정 정보
+// 왼쪽 남색 아이콘 레일 (Teams·Outlook 스타일)
+// 위에서부터: 로고 → 새 메일 쓰기 → 메뉴(홈·메일·일정) → 맨 아래 로그아웃
 export async function Sidebar() {
   const email = await requireUserEmail();
   const [account] = getAccountsOf(email);
 
   return (
     <>
-      <div className="flex h-14 shrink-0 items-center px-4">
-        <span className="text-lg font-semibold tracking-tight">OneDesk</span>
-      </div>
+      <Link
+        href="/home"
+        aria-label="OneDesk 홈"
+        className="mb-4 flex size-10 items-center justify-center rounded-xl bg-sidebar-primary text-base font-bold text-sidebar-primary-foreground"
+      >
+        O
+      </Link>
 
-      <div className="px-3 pb-3">
-        {account && (
-          <Link
-            href={`/mail/compose?account=${account.id}`}
-            className={buttonVariants({
-              size: "lg",
-              className: "h-10 w-full justify-start gap-2",
-            })}
-          >
-            <PenSquare />새 메일 쓰기
-          </Link>
-        )}
-      </div>
+      {account && (
+        <Link
+          href={`/mail/compose?account=${account.id}`}
+          title="새 메일 쓰기"
+          aria-label="새 메일 쓰기"
+          className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-white text-sidebar-primary shadow-md transition-transform hover:scale-105 [&_svg]:size-5"
+        >
+          <PenSquare />
+        </Link>
+      )}
 
-      <nav className="flex flex-col gap-0.5 px-3">
-        <NavLink href="/mail" icon={<Inbox />}>
-          받은편지함
+      <nav className="flex flex-col items-center gap-1">
+        <NavLink href="/home" icon={<House />}>
+          홈
         </NavLink>
-        <NavLink icon={<Send />} disabled>
-          보낸편지함
+        <NavLink href="/mail" icon={<Mail />}>
+          메일
         </NavLink>
         <NavLink href="/calendar" icon={<CalendarDays />}>
-          캘린더
+          일정
         </NavLink>
       </nav>
 
-      <div className="mt-auto flex items-center gap-2 border-t p-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium">{email}</p>
-          {account && !account.scope?.includes("/auth/gmail.send") && (
-            <p className="text-xs text-destructive">
-              보내기 권한 없음 · 다시 로그인
-            </p>
-          )}
-        </div>
-        <form
-          action={async () => {
-            "use server";
-            await signOut({ redirectTo: "/" });
-          }}
+      <form
+        className="mt-auto"
+        action={async () => {
+          "use server";
+          await signOut({ redirectTo: "/" });
+        }}
+      >
+        <button
+          type="submit"
+          aria-label="로그아웃"
+          title="로그아웃"
+          className="flex size-10 items-center justify-center rounded-xl text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:size-[18px]"
         >
-          <Button
-            type="submit"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="로그아웃"
-            title="로그아웃"
-          >
-            <LogOut />
-          </Button>
-        </form>
-      </div>
+          <LogOut />
+        </button>
+      </form>
     </>
   );
 }
