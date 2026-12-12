@@ -5,8 +5,9 @@ import { Reply } from "lucide-react";
 import { SenderAvatar } from "@/components/sender-avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { getAccountOf } from "@/lib/accounts";
-import { getMessage } from "@/lib/gmail";
+import { canModifyMail, getMessage } from "@/lib/gmail";
 import { requireUserEmail } from "@/lib/session";
+import { MarkReadOnOpen } from "../../../mark-read-on-open";
 import { MailBody } from "./mail-body";
 
 // 주소: /mail/{연결계정 번호}/{Gmail 메일 ID} — 3단 화면의 오른쪽 칸에 그려진다
@@ -50,6 +51,9 @@ async function MailView({
 
   return (
     <article className="flex flex-1 flex-col">
+      {mail.unread && canModifyMail(account) && (
+        <MarkReadOnOpen accountId={account.id} messageId={mail.id} />
+      )}
       <header className="flex flex-col gap-4 border-b px-6 py-5">
         <div className="flex items-start justify-between gap-4">
           <h1 className="text-2xl font-semibold leading-snug">
@@ -97,7 +101,18 @@ async function MailView({
         </div>
       </header>
       <div className="flex flex-1 flex-col p-6">
-        <MailBody html={mail.html} text={mail.text} />
+        {mail.spam && (
+          <p className="mb-4 rounded-md border border-destructive/30 px-4 py-3 text-sm text-destructive">
+            스팸으로 분류된 메일이에요. 링크나 첨부파일을 열지 마세요. 외부
+            이미지는 숨겨 뒀어요.
+          </p>
+        )}
+        <MailBody
+          key={mail.id}
+          html={mail.html}
+          text={mail.text}
+          imagesByDefault={!mail.spam}
+        />
       </div>
     </article>
   );

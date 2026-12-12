@@ -18,7 +18,7 @@ export default function WorkspaceLayout({
 }) {
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
-      <aside className="flex w-[72px] shrink-0 flex-col items-center bg-sidebar py-3 text-sidebar-foreground">
+      <aside className="flex w-[72px] shrink-0 flex-col items-center border-r bg-sidebar py-3 text-sidebar-foreground">
         <Suspense fallback={null}>
           <Sidebar />
         </Suspense>

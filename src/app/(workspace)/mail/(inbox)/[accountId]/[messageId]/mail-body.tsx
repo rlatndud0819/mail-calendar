@@ -10,12 +10,14 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 export function MailBody({
   html,
   text,
+  imagesByDefault,
 }: {
   html: string | null;
   text: string | null;
+  imagesByDefault: boolean;
 }) {
-  // Gmail처럼 이미지는 기본으로 보여주고, 원하면 숨길 수 있다
-  const [showImages, setShowImages] = useState(true);
+  // Gmail처럼 이미지는 기본으로 보여준다. 스팸은 열어 본 사실이 보낸 쪽에 알려지지 않게 숨긴다.
+  const [showImages, setShowImages] = useState(imagesByDefault);
   // 클라이언트 컴포넌트도 처음엔 서버에서 한 번 그려진다.
   // 서버에는 브라우저 HTML 해석기가 없어서 DOMPurify를 못 쓰므로, 브라우저에서만 본문을 만든다.
   const inBrowser = useSyncExternalStore(

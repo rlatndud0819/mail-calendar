@@ -1,5 +1,5 @@
 import "server-only";
-import { gmail } from "@googleapis/gmail";
+import { gmail, type gmail_v1 } from "@googleapis/gmail";
 import type { ConnectedAccount } from "@/db/schema";
 import { getGoogleClient } from "./google";
 
@@ -13,56 +13,94 @@ export type MailSummary = {
   unread: boolean;
 };
 
-// 받은편지함의 최근 메일 목록을 가져온다.
-// query에 Gmail 검색어를 넣으면 거른다 (예: "is:unread" → 안 읽은 메일만)
-export async function listInbox(
-  account: ConnectedAccount,
-  { max = 20, query }: { max?: number; query?: string } = {},
-) {
-  const api = gmail({ version: "v1", auth: getGoogleClient(account) });
+const MODIFY_SCOPE = "https://www.googleapis.com/auth/gmail.modify";
 
-  // 1) 메일 ID 목록만 먼저 받는다 (Gmail API는 목록에 내용을 안 준다)
-  const list = await api.users.messages.list({
-    userId: "me",
-    labelIds: ["INBOX"],
-    maxResults: max,
-    q: query,
-  });
-  const ids = (list.data.messages ?? []).map((m) => m.id!).filter(Boolean);
-
-  // 2) 각 메일의 헤더(보낸 사람, 제목, 날짜)만 동시에 받아온다. 본문은 안 받는다.
-  const messages = await Promise.all(
-    ids.map((id) =>
-      api.users.messages.get({
-        userId: "me",
-        id,
-        format: "metadata",
-        metadataHeaders: ["From", "Subject", "Date"],
-      }),
-    ),
-  );
-
-  return messages.map(({ data }): MailSummary => {
-    const header = (name: string) =>
-      data.payload?.headers?.find(
-        (h) => h.name?.toLowerCase() === name.toLowerCase(),
-      )?.value ?? "";
-    return {
-      id: data.id!,
-      from: header("From"),
-      subject: header("Subject") || "(제목 없음)",
-      date: data.internalDate ? new Date(Number(data.internalDate)) : null,
-      snippet: decodeEntities(data.snippet ?? ""),
-      unread: data.labelIds?.includes("UNREAD") ?? false,
-    };
-  });
+// 메일을 읽음으로 바꿀 권한이 있는 계정인지 (권한을 넓히기 전에 로그인했다면 없다)
+export function canModifyMail(account: ConnectedAccount) {
+  return account.scope?.split(" ").includes(MODIFY_SCOPE) ?? false;
 }
 
-// 받은편지함에서 안 읽은 메일이 몇 통인지 (라벨 정보 한 번 조회로 정확한 숫자를 받는다)
-export async function countUnread(account: ConnectedAccount) {
-  const api = gmail({ version: "v1", auth: getGoogleClient(account) });
-  const { data } = await api.users.labels.get({ userId: "me", id: "INBOX" });
-  return data.messagesUnread ?? 0;
+// 동기화 때 DB에 저장할 정보 (MailSummary + 스레드·라벨)
+export type MailMeta = MailSummary & {
+  threadId: string | null;
+  labelIds: string[];
+};
+
+export type GmailApi = ReturnType<typeof gmailApi>;
+
+export function gmailApi(account: ConnectedAccount) {
+  return gmail({ version: "v1", auth: getGoogleClient(account) });
+}
+
+// 메일 여러 통의 헤더(보낸 사람, 제목, 날짜)와 라벨만 받아온다. 본문은 안 받는다.
+// 그사이 지워진 메일(404)은 missing으로 따로 돌려준다.
+export async function fetchMetas(api: GmailApi, ids: string[]) {
+  const found: MailMeta[] = [];
+  const missing: string[] = [];
+
+  // Gmail은 "1초에 쓸 수 있는 양"이 정해져 있어서 10통씩 나눠서 요청한다
+  for (let i = 0; i < ids.length; i += 10) {
+    const chunk = ids.slice(i, i + 10);
+    const results = await Promise.allSettled(
+      chunk.map((id) =>
+        api.users.messages.get({
+          userId: "me",
+          id,
+          format: "metadata",
+          metadataHeaders: ["From", "Subject", "Date"],
+        }),
+      ),
+    );
+    results.forEach((result, j) => {
+      if (result.status === "fulfilled") found.push(toMeta(result.value.data));
+      else if (isNotFound(result.reason)) missing.push(chunk[j]);
+      else throw result.reason;
+    });
+  }
+  return { found, missing };
+}
+
+// 주어진 라벨이 모두 붙은 최근 메일 목록 (예: ["SPAM"], ["INBOX", "UNREAD"])
+export async function listByLabels(
+  account: ConnectedAccount,
+  labelIds: string[],
+  max: number,
+): Promise<MailSummary[]> {
+  const api = gmailApi(account);
+  const { data } = await api.users.messages.list({
+    userId: "me",
+    labelIds,
+    maxResults: max,
+    // 이걸 켜지 않으면 스팸함의 메일은 결과에서 빠진다
+    includeSpamTrash: labelIds.includes("SPAM"),
+  });
+  const ids = (data.messages ?? []).map((m) => m.id!).filter(Boolean);
+  const { found } = await fetchMetas(api, ids);
+  return found;
+}
+
+function toMeta(data: gmail_v1.Schema$Message): MailMeta {
+  const header = (name: string) =>
+    data.payload?.headers?.find(
+      (h) => h.name?.toLowerCase() === name.toLowerCase(),
+    )?.value ?? "";
+  const labelIds = data.labelIds ?? [];
+  return {
+    id: data.id!,
+    threadId: data.threadId ?? null,
+    from: header("From"),
+    subject: header("Subject") || "(제목 없음)",
+    date: data.internalDate ? new Date(Number(data.internalDate)) : null,
+    snippet: decodeEntities(data.snippet ?? ""),
+    unread: labelIds.includes("UNREAD"),
+    labelIds,
+  };
+}
+
+// Google API가 "없음(404)"으로 실패했는지
+export function isNotFound(error: unknown) {
+  const e = error as { status?: number; response?: { status?: number } };
+  return (e?.status ?? e?.response?.status) === 404;
 }
 
 // Gmail은 미리보기 글자를 HTML 기호(&amp; &#39; 등)로 바꿔서 준다. 원래 글자로 되돌린다.
@@ -88,6 +126,8 @@ export type MailDetail = {
   to: string;
   subject: string;
   date: Date | null;
+  unread: boolean;
+  spam: boolean; // 스팸함에 있는 메일인지
   // HTML 본문이 있으면 html, 없으면 text에 담긴다 (위험한 HTML 정리는 화면 쪽에서 한다)
   html: string | null;
   text: string | null;
@@ -104,7 +144,7 @@ export async function getMessage(
   account: ConnectedAccount,
   id: string,
 ): Promise<MailDetail> {
-  const api = gmail({ version: "v1", auth: getGoogleClient(account) });
+  const api = gmailApi(account);
   const { data } = await api.users.messages.get({
     userId: "me",
     id,
@@ -121,6 +161,8 @@ export async function getMessage(
   const textPart = findPart(payload, "text/plain");
 
   return {
+    unread: data.labelIds?.includes("UNREAD") ?? false,
+    spam: data.labelIds?.includes("SPAM") ?? false,
     id: data.id!,
     threadId: data.threadId ?? "",
     messageIdHeader: header("Message-ID"),
@@ -212,7 +254,7 @@ export async function sendMail(account: ConnectedAccount, mail: OutgoingMail) {
     .replace(/.{76}/g, "$&\r\n");
   const raw = `${headers.join("\r\n")}\r\n\r\n${body}`;
 
-  const api = gmail({ version: "v1", auth: getGoogleClient(account) });
+  const api = gmailApi(account);
   const { data } = await api.users.messages.send({
     userId: "me",
     requestBody: {

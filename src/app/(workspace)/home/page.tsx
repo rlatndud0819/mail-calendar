@@ -4,25 +4,27 @@ import { cn } from "cn";
 import { SenderAvatar } from "@/components/sender-avatar";
 import { getAccountsOf } from "@/lib/accounts";
 import { listEvents, type CalendarEvent } from "@/lib/calendar";
-import { countUnread, listInbox, type MailSummary } from "@/lib/gmail";
+import { countPending } from "@/lib/event-requests";
+import type { MailSummary } from "@/lib/gmail";
 import { senderName } from "@/lib/mail-format";
+import { getInbox, getUnreadCount } from "@/lib/mail-sync";
 import { requireUserEmail } from "@/lib/session";
 import {
   formatLongDate,
   formatTime,
   parseEventTime,
-  seoulHour,
   thisWeek,
   type Day,
 } from "./seoul-time";
 
-// /home — 출근하면 처음 보는 화면 (디자인 시안 A)
+// /home — 출근하면 처음 보는 화면. 인사말 대신 오늘 처리할 일의 건수를 먼저 보여준다.
 // ┌──────────────────────────────────────┐
-// │ 좋은 아침이에요 · 오늘 날짜 요약        │
+// │ 오늘의 업무 · 오늘 날짜                │
+// │ 결재 대기 | 오늘 일정 | 안 읽은 메일     │
 // ├──────────────────┬───────────────────┤
 // │ 오늘 일정          │ 안 읽은 메일        │
 // ├──────────────────┴───────────────────┤
-// │ 이번 주 (월~일)                        │
+// │ 이번 주 일정 (월~일)                   │
 // └──────────────────────────────────────┘
 export default function HomePage() {
   return (
@@ -52,8 +54,8 @@ async function Dashboard() {
   const [eventsResult, unreadCountResult, unreadMailsResult] =
     await Promise.allSettled([
       listEvents(account, week[0].start, week[6].end),
-      countUnread(account),
-      listInbox(account, { max: 5, query: "is:unread" }),
+      getUnreadCount(account),
+      getInbox(account, { max: 5, unreadOnly: true }),
     ]);
   for (const r of [eventsResult, unreadCountResult, unreadMailsResult]) {
     if (r.status === "rejected") console.error("[home] 불러오기 실패:", r.reason);
@@ -66,27 +68,32 @@ async function Dashboard() {
     unreadMailsResult.status === "fulfilled" ? unreadMailsResult.value : null;
   const todayEvents = events ? eventsOn(events, today) : null;
 
-  const summary = [
-    formatLongDate(now),
-    todayEvents && `일정 ${todayEvents.length}개`,
-    unreadCount !== null && `안 읽은 메일 ${unreadCount}통`,
-  ].filter(Boolean);
-
   return (
     <>
-      <section>
-        <h1 className="text-2xl font-bold tracking-tight">{greeting(now)}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {summary.join(" · ")}
-        </p>
-      </section>
+      <header className="flex items-baseline justify-between gap-4">
+        <h1 className="text-xl font-semibold tracking-tight">오늘의 업무</h1>
+        <p className="text-sm text-muted-foreground">{formatLongDate(now)}</p>
+      </header>
+
+      <nav
+        aria-label="업무 현황"
+        className="grid grid-cols-3 divide-x overflow-hidden rounded-lg border bg-card"
+      >
+        <Stat href="/approvals" label="결재 대기" value={countPending(email)} />
+        <Stat
+          href="/calendar"
+          label="오늘 일정"
+          value={todayEvents?.length ?? null}
+        />
+        <Stat href="/mail/unread" label="안 읽은 메일" value={unreadCount} />
+      </nav>
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card title="오늘 일정" more={{ href: "/calendar", label: "캘린더" }}>
           {todayEvents === null ? (
             <Failed />
           ) : todayEvents.length === 0 ? (
-            <Empty>오늘은 일정이 없어요.</Empty>
+            <Empty>등록된 일정이 없어요.</Empty>
           ) : (
             <ul className="flex flex-col gap-2">
               {todayEvents.map((event) => (
@@ -100,13 +107,12 @@ async function Dashboard() {
 
         <Card
           title="안 읽은 메일"
-          count={unreadCount}
-          more={{ href: "/mail", label: "받은편지함" }}
+          more={{ href: "/mail/unread", label: "전체 보기" }}
         >
           {unreadMails === null ? (
             <Failed />
           ) : unreadMails.length === 0 ? (
-            <Empty>모두 읽었어요.</Empty>
+            <Empty>안 읽은 메일이 없어요.</Empty>
           ) : (
             <ul className="-mx-2 flex flex-col">
               {unreadMails.map((mail) => (
@@ -119,7 +125,7 @@ async function Dashboard() {
         </Card>
       </div>
 
-      <Card title="이번 주">
+      <Card title="이번 주 일정">
         {events === null ? (
           <Failed />
         ) : (
@@ -144,24 +150,17 @@ async function Dashboard() {
 
 function Card({
   title,
-  count,
   more,
   children,
 }: {
   title: string;
-  count?: number | null;
   more?: { href: string; label: string };
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/60">
+    <section className="flex flex-col gap-4 rounded-lg border bg-card p-5">
       <header className="flex items-center gap-2">
-        <h2 className="font-semibold">{title}</h2>
-        {count != null && count > 0 && (
-          <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
-            {count}
-          </span>
-        )}
+        <h2 className="text-sm font-semibold">{title}</h2>
         {more && (
           <Link
             href={more.href}
@@ -176,6 +175,26 @@ function Card({
   );
 }
 
+// 건수 한 칸. 누르면 그 화면으로 간다. (불러오지 못했으면 "-")
+function Stat({
+  href,
+  label,
+  value,
+}: {
+  href: string;
+  label: string;
+  value: number | null;
+}) {
+  return (
+    <Link href={href} className="flex flex-col gap-1 px-5 py-4 hover:bg-muted">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-2xl font-semibold tracking-tight tabular-nums">
+        {value ?? "-"}
+      </span>
+    </Link>
+  );
+}
+
 function EventChip({ event }: { event: CalendarEvent }) {
   const time = event.allDay ? "종일" : formatTime(parseEventTime(event.start));
   return (
@@ -183,7 +202,7 @@ function EventChip({ event }: { event: CalendarEvent }) {
       href={event.url}
       target="_blank"
       rel="noreferrer"
-      className="flex items-center gap-3 rounded-xl bg-accent px-4 py-3 text-sm text-accent-foreground hover:brightness-95"
+      className="flex items-center gap-3 rounded-md border px-4 py-3 text-sm hover:bg-muted"
     >
       <span className="w-10 shrink-0 font-semibold tabular-nums">{time}</span>
       <span className="truncate font-medium">{event.title}</span>
@@ -196,7 +215,7 @@ function MailRow({ mail, href }: { mail: MailSummary; href: string }) {
   return (
     <Link
       href={href}
-      className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-muted"
+      className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted"
     >
       <SenderAvatar name={name} className="size-8 text-xs" />
       <div className="min-w-0 flex-1">
@@ -225,8 +244,8 @@ function WeekDay({
   return (
     <div
       className={cn(
-        "flex h-full min-h-28 flex-col gap-1.5 rounded-xl p-2.5",
-        isToday ? "bg-accent ring-1 ring-primary/30" : "bg-muted",
+        "flex h-full min-h-28 flex-col gap-1.5 rounded-md border p-2.5",
+        isToday && "border-primary",
       )}
     >
       <p
@@ -241,7 +260,7 @@ function WeekDay({
         <p
           key={event.id}
           title={event.title}
-          className="truncate rounded-md bg-card px-1.5 py-1 text-[11px] font-medium shadow-xs"
+          className="truncate rounded bg-muted px-1.5 py-1 text-[11px] font-medium"
         >
           {event.title}
         </p>
@@ -268,13 +287,11 @@ function Failed() {
 }
 
 function DashboardSkeleton() {
-  const block = "animate-pulse rounded-2xl bg-card/70";
+  const block = "animate-pulse rounded-lg border bg-card";
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <div className="h-7 w-48 animate-pulse rounded bg-card/70" />
-        <div className="h-4 w-72 animate-pulse rounded bg-card/70" />
-      </div>
+      <div className="h-7 w-32 animate-pulse rounded bg-card" />
+      <div className={cn(block, "h-20")} />
       <div className="grid gap-6 md:grid-cols-2">
         <div className={cn(block, "h-56")} />
         <div className={cn(block, "h-56")} />
@@ -295,11 +312,4 @@ function eventsOn(events: CalendarEvent[], day: Day) {
     // (끝 시각이 없거나 시작과 같은 일정도 빠지지 않게 두 조건을 함께 본다)
     return start < day.end && (end > day.start || start >= day.start);
   });
-}
-
-function greeting(now: Date) {
-  const hour = seoulHour(now);
-  if (hour < 12) return "좋은 아침이에요 👋";
-  if (hour < 18) return "좋은 오후예요 👋";
-  return "오늘도 수고하셨어요 👋";
 }

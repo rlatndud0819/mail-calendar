@@ -20,7 +20,7 @@ export function MailListItem(props: {
     <Link
       href={props.href}
       className={cn(
-        "relative flex gap-3 border-l-[3px] px-4 py-3 text-sm transition-colors",
+        "relative flex gap-3 border-l-2 px-4 py-3 text-sm transition-colors",
         active
           ? "border-l-primary bg-accent"
           : "border-l-transparent hover:bg-muted",
@@ -51,9 +51,9 @@ export function MailListItem(props: {
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          {/* 읽지 않은 메일: 파란 점 */}
+          {/* 읽지 않은 메일: 진한 점 */}
           {props.unread && (
-            <span className="size-2 shrink-0 rounded-full bg-primary" />
+            <span className="size-1.5 shrink-0 rounded-full bg-primary" />
           )}
           <p
             className={cn(

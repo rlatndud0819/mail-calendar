@@ -8,6 +8,20 @@
       "when": 1796740015394,
       "tag": "0000_shallow_slapstick",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797005610282,
+      "tag": "0001_aspiring_gladiator",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797088585611,
+      "tag": "0002_zippy_runaways",
+      "breakpoints": true
     }
   ]
 }

@@ -1,13 +1,23 @@
 import { Search } from "lucide-react";
 import { getAccountsOf } from "@/lib/accounts";
 import { requireUserEmail } from "@/lib/session";
+import { canWriteCalendar } from "@/lib/calendar";
+import { canModifyMail } from "@/lib/gmail";
 import { Breadcrumb } from "./breadcrumb";
+import { ReconnectButton } from "./reconnect-button";
 
 // 위쪽 상단바: 지금 위치 · 검색창 · 내 계정
 export async function TopBar() {
   const email = await requireUserEmail();
   const [account] = getAccountsOf(email);
-  const canSend = account?.scope?.includes("/auth/gmail.send") ?? false;
+  // 메일 보내기·읽음 표시, 일정 등록 권한이 빠져 있는지
+  const missingScope =
+    !!account &&
+    !(
+      account.scope?.includes("/auth/gmail.send") &&
+      canModifyMail(account) &&
+      canWriteCalendar(account)
+    );
 
   return (
     <>
@@ -26,10 +36,13 @@ export async function TopBar() {
       <div className="flex shrink-0 items-center gap-3">
         <div className="hidden text-right md:block">
           <p className="max-w-56 truncate text-xs font-medium">{email}</p>
-          {account && !canSend && (
-            <p className="text-[11px] text-destructive">
-              보내기 권한 없음 · 다시 로그인
-            </p>
+          {missingScope && (
+            <ReconnectButton
+              redirectTo="/home"
+              className="text-[11px] text-destructive underline underline-offset-2"
+            >
+              권한이 부족해요 · 다시 로그인
+            </ReconnectButton>
           )}
         </div>
         <div

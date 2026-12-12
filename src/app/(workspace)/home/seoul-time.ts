@@ -52,8 +52,3 @@ export function formatLongDate(date: Date) {
     weekday: "long",
   });
 }
-
-// 한국 시간 기준 몇 시인지 (인사말 고를 때)
-export function seoulHour(date: Date) {
-  return new Date(date.getTime() + KST_OFFSET).getUTCHours();
-}

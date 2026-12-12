@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { CheckCircle2, Mail } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { NoMailSelected } from "../no-mail-selected";
 
 type SearchParams = Promise<{ sent?: string }>;
 
@@ -10,8 +11,7 @@ export default function MailHome({ searchParams }: PageProps<"/mail">) {
       <Suspense>
         <SentNotice searchParams={searchParams as SearchParams} />
       </Suspense>
-      <Mail className="size-10 opacity-40" />
-      <p className="text-sm">왼쪽 목록에서 메일을 선택하세요</p>
+      <NoMailSelected />
     </div>
   );
 }

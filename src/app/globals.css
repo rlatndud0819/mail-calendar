@@ -53,43 +53,43 @@
 }
 
 :root {
-  /* 오피스 톤: 남색 레일 + 인디고 포인트 + 연회색 바탕 (디자인 시안 A) */
+  /* 무채색 톤: 먹색 글자·버튼 + 흰 종이 + 아주 옅은 회색 바탕.
+     색은 상태(대기·승인·반려)와 경고에만 쓰고, 구역은 그림자 대신 얇은 선으로 나눈다. */
   --background: oklch(1 0 0);
-  --foreground: oklch(0.21 0.04 265); /* #0F172A 근처 */
+  --foreground: oklch(0.22 0.004 80);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.04 265);
+  --card-foreground: oklch(0.22 0.004 80);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.04 265);
-  /* 포인트 색: 인디고 #4F46E5. 버튼·선택 표시처럼 "누를 곳"에만 쓴다 */
-  --primary: oklch(0.511 0.262 277);
+  --popover-foreground: oklch(0.22 0.004 80);
+  /* 포인트 색: 먹색. 버튼·선택 표시에 쓴다 */
+  --primary: oklch(0.25 0.004 80);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.968 0.007 248);
-  --secondary-foreground: oklch(0.28 0.04 260);
-  /* 연회색 #F1F5F9: 홈 화면 바탕, 스켈레톤 */
-  --muted: oklch(0.968 0.007 248);
-  --muted-foreground: oklch(0.554 0.046 257); /* #64748B */
-  /* 선택된 메일 등 강조 배경: 아주 연한 인디고 */
-  --accent: oklch(0.962 0.018 272);
-  --accent-foreground: oklch(0.398 0.195 277);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.929 0.013 256); /* #E2E8F0 */
-  --input: oklch(0.9 0.015 256);
-  --ring: oklch(0.585 0.233 277);
-  --chart-1: oklch(0.511 0.262 277);
-  --chart-2: oklch(0.65 0.17 160);
-  --chart-3: oklch(0.7 0.17 60);
-  --chart-4: oklch(0.6 0.2 25);
-  --chart-5: oklch(0.55 0.2 300);
-  --radius: 0.75rem;
-  /* 왼쪽 아이콘 레일: 남색 #1E293B 바탕 + 흐린 글자, 선택되면 인디고 */
-  --sidebar: oklch(0.279 0.041 260);
-  --sidebar-foreground: oklch(0.869 0.022 253);
-  --sidebar-primary: oklch(0.511 0.262 277);
+  --secondary: oklch(0.96 0.002 80);
+  --secondary-foreground: oklch(0.25 0.004 80);
+  --muted: oklch(0.974 0.002 80);
+  --muted-foreground: oklch(0.51 0.006 80);
+  /* 선택된 메일 등 강조 배경 */
+  --accent: oklch(0.95 0.003 80);
+  --accent-foreground: oklch(0.22 0.004 80);
+  --destructive: oklch(0.52 0.17 27);
+  --border: oklch(0.912 0.003 80);
+  --input: oklch(0.87 0.004 80);
+  --ring: oklch(0.55 0.006 80);
+  --chart-1: oklch(0.25 0.004 80);
+  --chart-2: oklch(0.45 0.005 80);
+  --chart-3: oklch(0.6 0.005 80);
+  --chart-4: oklch(0.73 0.004 80);
+  --chart-5: oklch(0.85 0.003 80);
+  --radius: 0.5rem;
+  /* 왼쪽 아이콘 레일: 바탕과 같은 옅은 회색, 선택된 메뉴만 한 단계 진하게 */
+  --sidebar: oklch(0.974 0.002 80);
+  --sidebar-foreground: oklch(0.45 0.006 80);
+  --sidebar-primary: oklch(0.25 0.004 80);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.372 0.044 257); /* #334155 */
-  --sidebar-accent-foreground: oklch(0.99 0 0);
-  --sidebar-border: oklch(0.372 0.044 257);
-  --sidebar-ring: oklch(0.585 0.233 277);
+  --sidebar-accent: oklch(0.925 0.003 80);
+  --sidebar-accent-foreground: oklch(0.22 0.004 80);
+  --sidebar-border: oklch(0.912 0.003 80);
+  --sidebar-ring: oklch(0.55 0.006 80);
 }
 
 @layer base {
